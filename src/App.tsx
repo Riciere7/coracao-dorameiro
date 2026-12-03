@@ -7,7 +7,8 @@ import { Navbar } from './components/Navbar';
 import { HeroBanner } from './components/HeroBanner';
 import { DoramaRow } from './components/DoramaRow';
 import { Top10Row } from './components/Top10Row';
-import { DoramaModal } from './components/DoramaModal';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { DoramaPage } from './pages/DoramaPage';
 import { VideoPlayer } from './components/VideoPlayer';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { PWAInstallBanner } from './components/PWAInstallBanner';
@@ -21,8 +22,9 @@ export function App() {
   const [activeTab, setActiveTab] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   
-  const [selectedDorama, setSelectedDorama] = useState<Dorama | null>(null);
   const [playingState, setPlayingState] = useState<{ dorama: Dorama; episode: Episode } | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   
   const [showSubscriptionModal, setShowSubscriptionModal] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
@@ -439,6 +441,58 @@ export function App() {
 
   const featuredDorama = doramas[0] || MOCK_DORAMAS[0];
 
+  // VIEW 0: DORAMA DETAIL PAGE
+  const doramaPageMatch = location.pathname.match(/^\/dorama\/([^/]+)$/);
+  const doramaPageId = doramaPageMatch?.[1] ?? null;
+  const doramaForPage = doramaPageId
+    ? (doramas.find((d) => d.id === doramaPageId) ?? MOCK_DORAMAS.find((d) => d.id === doramaPageId) ?? null)
+    : null;
+
+  if (doramaForPage) {
+    return (
+      <>
+        <DoramaPage
+          dorama={doramaForPage}
+          subscription={subscription}
+          favorites={favorites}
+          onPlayEpisode={handlePlayEpisode}
+          onToggleFavorite={handleToggleFavorite}
+          onOpenSubscriptionModal={() => setShowSubscriptionModal(true)}
+          onBack={() => {
+            if (window.history.length > 1) navigate(-1);
+            else navigate('/');
+          }}
+        />
+        {playingState && (
+          <VideoPlayer
+            dorama={playingState.dorama}
+            episode={playingState.episode}
+            onClose={() => setPlayingState(null)}
+            onNextEpisode={handleNextEpisode}
+            subscription={subscription}
+            onOpenSubscriptionModal={() => setShowSubscriptionModal(true)}
+          />
+        )}
+        {showSubscriptionModal && (
+          <SubscriptionModal
+            onClose={() => setShowSubscriptionModal(false)}
+            onSuccess={handleSubscriptionSuccess}
+            pinpayCheckoutUrl={pinpayCheckoutUrl}
+          />
+        )}
+        {showAuthModal && (
+          <AuthModal
+            onClose={() => setShowAuthModal(false)}
+            onAuthSuccess={(user) => {
+              setCurrentUser(user);
+              setShowAuthModal(false);
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
   // VIEW 1: DEDICATED ADMIN PORTAL (PROTECTED WITH PASSWORD)
   if (isAdminRoute) {
     return (
@@ -497,7 +551,7 @@ export function App() {
                   <DoramaCard
                     key={d.id}
                     dorama={d}
-                    onSelect={(selected) => setSelectedDorama(selected)}
+                    onSelect={(selected) => navigate('/dorama/' + selected.id)}
                     onQuickPlay={handlePlayEpisode1}
                     isFavorite={favorites.includes(d.id)}
                     onToggleFavorite={handleToggleFavorite}
@@ -528,7 +582,7 @@ export function App() {
                   <DoramaCard
                     key={d.id}
                     dorama={d}
-                    onSelect={(selected) => setSelectedDorama(selected)}
+                    onSelect={(selected) => navigate('/dorama/' + selected.id)}
                     onQuickPlay={handlePlayEpisode1}
                     isFavorite={favorites.includes(d.id)}
                     onToggleFavorite={handleToggleFavorite}
@@ -557,7 +611,7 @@ export function App() {
               <HeroBanner
                 dorama={featuredDorama}
                 onPlayEpisode1={handlePlayEpisode1}
-                onOpenDetails={(d) => setSelectedDorama(d)}
+                onOpenDetails={(d) => navigate('/dorama/' + d.id)}
                 isFavorite={favorites.includes(featuredDorama.id)}
                 onToggleFavorite={handleToggleFavorite}
               />
@@ -567,7 +621,7 @@ export function App() {
               {activeTab === 'all' && (
                 <Top10Row
                   doramas={doramas}
-                  onSelect={(d) => setSelectedDorama(d)}
+                  onSelect={(d) => navigate('/dorama/' + d.id)}
                   onQuickPlay={handlePlayEpisode1}
                 />
               )}
@@ -578,7 +632,7 @@ export function App() {
                   title="📱 Mini Doramas Verticais (Formato 9:16)"
                   subtitle="Episódios curtos e viciantes para assistir na palma da mão"
                   doramas={doramas.filter((d) => d.isVertical || d.genres.includes('Mini Dorama'))}
-                  onSelect={(d) => setSelectedDorama(d)}
+                  onSelect={(d) => navigate('/dorama/' + d.id)}
                   onQuickPlay={handlePlayEpisode1}
                   favorites={favorites}
                   onToggleFavorite={handleToggleFavorite}
@@ -591,7 +645,7 @@ export function App() {
                   title="🎙️ Doramas Dublados em Português"
                   subtitle="Assista com áudio 100% em português brasileiro"
                   doramas={doramas.filter((d) => d.isDubbed)}
-                  onSelect={(d) => setSelectedDorama(d)}
+                  onSelect={(d) => navigate('/dorama/' + d.id)}
                   onQuickPlay={handlePlayEpisode1}
                   favorites={favorites}
                   onToggleFavorite={handleToggleFavorite}
@@ -604,7 +658,7 @@ export function App() {
                   title="⚡ Vingança, Herdeiros & Reviravoltas"
                   subtitle="Títulos intensos com traição, superação e justiça"
                   doramas={doramas.filter((d) => d.genres.includes('Vingança') || d.genres.includes('Ação'))}
-                  onSelect={(d) => setSelectedDorama(d)}
+                  onSelect={(d) => navigate('/dorama/' + d.id)}
                   onQuickPlay={handlePlayEpisode1}
                   favorites={favorites}
                   onToggleFavorite={handleToggleFavorite}
@@ -617,7 +671,7 @@ export function App() {
                   title="💬 Doramas Legendados em Alta Definição"
                   subtitle="Áudio original com legendas completas em português"
                   doramas={doramas.filter((d) => !d.isDubbed && d.hasSubtitles)}
-                  onSelect={(d) => setSelectedDorama(d)}
+                  onSelect={(d) => navigate('/dorama/' + d.id)}
                   onQuickPlay={handlePlayEpisode1}
                   favorites={favorites}
                   onToggleFavorite={handleToggleFavorite}
@@ -630,7 +684,7 @@ export function App() {
                   title="💖 Romances Apaixonantes"
                   subtitle="As histórias de amor mais amadas pelas dorameiras"
                   doramas={doramas.filter((d) => d.genres.includes('Romance'))}
-                  onSelect={(d) => setSelectedDorama(d)}
+                  onSelect={(d) => navigate('/dorama/' + d.id)}
                   onQuickPlay={handlePlayEpisode1}
                   favorites={favorites}
                   onToggleFavorite={handleToggleFavorite}
@@ -666,19 +720,6 @@ export function App() {
           </button>
         </div>
       </footer>
-
-      {/* Dorama Detail Modal */}
-      {selectedDorama && (
-        <DoramaModal
-          dorama={selectedDorama}
-          onClose={() => setSelectedDorama(null)}
-          onPlayEpisode={handlePlayEpisode}
-          subscription={subscription}
-          onOpenSubscriptionModal={() => setShowSubscriptionModal(true)}
-          isFavorite={favorites.includes(selectedDorama.id)}
-          onToggleFavorite={handleToggleFavorite}
-        />
-      )}
 
       {/* Video Streaming Player */}
       {playingState && (
